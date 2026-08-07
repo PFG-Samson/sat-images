@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>GIS Analysis Results</title>
+
+    <style>
+        * {
+            box-sizing: border-box;
+        }
+
+        body {
+            margin: 0;
+            background: #111;
+            color: white;
+            font-family: Arial, sans-serif;
+            min-height: 100vh;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .slideshow {
+            width: 95%;
+            max-width: 1400px;
+            text-align: center;
+        }
+
+        .title {
+            margin-bottom: 20px;
+            font-size: 24px;
+        }
+
+        .image-container {
+            width: 100%;
+            height: 75vh;
+
+            background: #000;
+            border-radius: 12px;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+
+            overflow: hidden;
+        }
+
+        .image-container img {
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;
+        }
+
+        .controls {
+            margin-top: 20px;
+
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 20px;
+        }
+
+        button {
+            border: none;
+            padding: 10px 20px;
+            border-radius: 6px;
+
+            background: white;
+            color: #111;
+
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        button:hover {
+            background: #ddd;
+        }
+
+        .counter {
+            color: #aaa;
+        }
+
+        .filename {
+            margin-top: 12px;
+            color: #aaa;
+            font-size: 14px;
+        }
+
+        .loading {
+            color: #aaa;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="slideshow">
+
+    <div class="title">
+        GIS Analysis Results
+    </div>
+
+    <div class="image-container">
+
+        <div class="loading" id="loading">
+            Loading images...
+        </div>
+
+        <img
+            id="slideImage"
+            style="display:none;"
+            alt="Analysis result"
+        >
+
+    </div>
+
+    <div class="filename" id="filename"></div>
+
+    <div class="controls">
+
+        <button onclick="previousSlide()">
+            ← Previous
+        </button>
+
+        <span class="counter" id="counter">
+            0 / 0
+        </span>
+
+        <button onclick="nextSlide()">
+            Next →
+        </button>
+
+    </div>
+
+</div>
+
+
+<script>
+
+    // ============================================================
+    // CHANGE THESE THREE VALUES
+    // ============================================================
+
+    const GITHUB_USERNAME = "PFG-Samson";
+    const REPOSITORY = "sat-images";
+    const BRANCH = "main";
+
+    // Folder containing the images
+    const IMAGE_FOLDER = "data";
+
+    // ============================================================
+
+
+    let images = [];
+    let currentSlide = 0;
+
+
+    const slideImage = document.getElementById("slideImage");
+    const filename = document.getElementById("filename");
+    const counter = document.getElementById("counter");
+    const loading = document.getElementById("loading");
+
+
+    // ------------------------------------------------------------
+    // Get images from GitHub
+    // ------------------------------------------------------------
+
+    async function loadImages() {
+
+        const apiURL =
+            `https://api.github.com/repos/${GITHUB_USERNAME}/${REPOSITORY}/contents/${IMAGE_FOLDER}?ref=${BRANCH}`;
+
+        try {
+
+            const response = await fetch(apiURL);
+
+            if (!response.ok) {
+                throw new Error("Could not access GitHub folder.");
+            }
+
+            const files = await response.json();
+
+
+            // Supported image formats
+            const supportedFormats = [
+                ".jpg",
+                ".jpeg",
+                ".png",
+                ".webp",
+                ".gif",
+                ".tif",
+                ".tiff"
+            ];
+
+
+            images = files
+                .filter(file => file.type === "file")
+                .filter(file => {
+                    const name = file.name.toLowerCase();
+
+                    return supportedFormats.some(
+                        extension => name.endsWith(extension)
+                    );
+                })
+                .map(file => file.download_url);
+
+
+            if (images.length === 0) {
+
+                loading.textContent =
+                    "No images found in the data folder.";
+
+                return;
+            }
+
+
+            loading.style.display = "none";
+            slideImage.style.display = "block";
+
+
+            showSlide(0);
+
+        } catch (error) {
+
+            console.error(error);
+
+            loading.textContent =
+                "Unable to load images from GitHub.";
+
+        }
+    }
+
+
+    // ------------------------------------------------------------
+    // Show image
+    // ------------------------------------------------------------
+
+    function showSlide(index) {
+
+        if (images.length === 0) return;
+
+
+        if (index >= images.length) {
+            currentSlide = 0;
+        }
+
+        if (index < 0) {
+            currentSlide = images.length - 1;
+        }
+
+
+        slideImage.src = images[currentSlide];
+
+
+        // Get filename from URL
+        const imageURL = images[currentSlide];
+
+        const imageName =
+            decodeURIComponent(
+                imageURL.split("/").pop()
+            );
+
+
+        filename.textContent = imageName;
+
+
+        counter.textContent =
+            `${currentSlide + 1} / ${images.length}`;
+    }
+
+
+    // ------------------------------------------------------------
+    // Next
+    // ------------------------------------------------------------
+
+    function nextSlide() {
+
+        currentSlide++;
+
+        showSlide(currentSlide);
+    }
+
+
+    // ------------------------------------------------------------
+    // Previous
+    // ------------------------------------------------------------
+
+    function previousSlide() {
+
+        currentSlide--;
+
+        showSlide(currentSlide);
+    }
+
+
+    // ------------------------------------------------------------
+    // Keyboard controls
+    // ------------------------------------------------------------
+
+    document.addEventListener("keydown", function(event) {
+
+        if (event.key === "ArrowRight") {
+            nextSlide();
+        }
+
+        if (event.key === "ArrowLeft") {
+            previousSlide();
+        }
+
+    });
+
+
+    // ------------------------------------------------------------
+    // Automatic slideshow
+    // ------------------------------------------------------------
+
+    setInterval(() => {
+
+        if (images.length > 0) {
+            nextSlide();
+        }
+
+    }, 5000);
+
+
+    // ------------------------------------------------------------
+    // Start
+    // ------------------------------------------------------------
+
+    loadImages();
+
+</script>
+
+</body>
+</html>
